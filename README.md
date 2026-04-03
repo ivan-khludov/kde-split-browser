@@ -1,2 +1,67 @@
 # kde-split-browser
-Split default browser by URL markers (e.g. TLDs): route links to different browsers on Linux via XDG MIME — KDE/Kubuntu friendly
+
+Split your **default web browser** on Linux by **URL markers** (substrings such as TLDs). Links whose URL contains any configured marker open in one browser; everything else opens in another. Uses the standard XDG MIME handler mechanism and works well on **KDE** / Kubuntu (with a note below for KDE’s own default-app layer).
+
+## What it does
+
+- Installs a small wrapper (`url-handler.sh`) and a `.desktop` entry under your user profile.
+- Registers that entry as the handler for `http` and `https` via `xdg-mime` (and `xdg-settings` when available).
+- **Re-running** the installer removes the previous install from the same paths and installs again (interactive prompts).
+
+Default suggested markers include Russian-zone TLDs (`.ru`, `.su`, `.рф`, punycode `xn--p1ai`); you can change them to any substrings (comma- or space-separated).
+
+## Requirements
+
+- Linux with a typical XDG environment (`xdg-mime`, ideally `xdg-settings`).
+- `bash`, `coreutils`, `date`.
+- Two browser commands available on your `PATH` (e.g. `firefox`, `brave-browser`) — **terminal names**, not `.desktop` IDs.
+
+## Install
+
+Clone or download this repository, then run:
+
+```bash
+bash run.sh
+```
+
+You will be prompted for:
+
+1. **URL markers** — substrings; if the opened URL contains any of them, the **first** browser is used.
+2. **First browser command** — for matching URLs.
+3. **Second browser command** — for all other URLs.
+
+Files are placed under:
+
+| Path | Purpose |
+|------|---------|
+| `~/.local/bin/url-handler.sh` | Wrapper that picks the browser |
+| `~/.local/share/applications/split-browser.desktop` | MIME handler entry |
+| `~/.local/state/split-browser/` | `url-handler.log`, `install.log` |
+
+## KDE
+
+The `.desktop` file sets `NotShowIn=KDE` so the “Split Browser” handler does not clutter the KDE launcher, but MIME registration still applies. If the system still opens links in another browser, set **System Settings → Applications → Default Applications → Web Browser** to **Split Browser**.
+
+## Uninstall
+
+Run `bash run.sh` again and answer the prompts, or manually remove the handler and desktop file above and run:
+
+```bash
+update-desktop-database ~/.local/share/applications
+```
+
+Then set your preferred default browser in the desktop environment or with `xdg-mime` / `xdg-settings` as usual.
+
+## Verify
+
+After install:
+
+```bash
+xdg-mime query default x-scheme-handler/https
+```
+
+You should see `split-browser.desktop`.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
