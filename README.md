@@ -6,7 +6,7 @@ Split your **default web browser** on Linux by **URL markers** (substrings such 
 
 - Installs a small wrapper (`url-handler.sh`) and a `.desktop` entry under your user profile.
 - Registers that entry as the handler for `http` and `https` via `xdg-mime` (and `xdg-settings` when available).
-- **Re-running** the installer removes the previous install from the same paths and installs again (interactive prompts).
+- **If split-browser is already installed**, a second run only asks whether to **remove** it; an uninstall line is **printed in the terminal**. **After** uninstall, run `bash run.sh` again to go through a **fresh** install (markers and browsers).
 
 Default suggested markers include Russian-zone TLDs (`.ru`, `.su`, `.рф`, punycode `xn--p1ai`); you can change them to any substrings (comma- or space-separated).
 
@@ -36,7 +36,8 @@ Files are placed under:
 |------|---------|
 | `~/.local/bin/url-handler.sh` | Wrapper that picks the browser |
 | `~/.local/share/applications/split-browser.desktop` | MIME handler entry |
-| `~/.local/state/split-browser/` | `url-handler.log`, `install.log` |
+
+The shared `log` helper prints timestamped lines to **stderr** (from `run.sh` and from `url-handler.sh`). You see them when you run the script or the handler in a terminal; GUI launches usually discard stderr.
 
 ## KDE
 
@@ -44,7 +45,7 @@ The `.desktop` file sets `NotShowIn=KDE` so the “Split Browser” handler does
 
 ## Uninstall
 
-Run `bash run.sh` again and answer the prompts, or manually remove the handler and desktop file above and run:
+Run `bash run.sh` again. You will be asked to confirm removal of the existing install; an uninstall line is printed in the terminal. Alternatively, remove the handler and desktop file manually and run:
 
 ```bash
 update-desktop-database ~/.local/share/applications

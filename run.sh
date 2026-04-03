@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install split default browser: configurable URL markers → browser A, everything else → browser B.
-# Re-running removes a prior install from this script (same paths), then installs again.
+# If already installed: prompt to uninstall only (no config questions); run again after that to install fresh.
 # Run: bash run.sh
 
 set -euo pipefail
@@ -17,9 +17,37 @@ HANDLER="${BIN_DIR}/url-handler.sh"
 DESKTOP="${APP_DIR}/split-browser.desktop"
 DESKTOP_ID="split-browser.desktop"
 
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
-SPLIT_STATE_DIR="${STATE_DIR}/split-browser"
-INSTALL_LOG="${SPLIT_STATE_DIR}/install.log"
+log() {
+  echo "$(date -Iseconds) $*" >&2
+}
+
+split_browser_installed() {
+  [[ -f "$HANDLER" ]] || [[ -f "$DESKTOP" ]]
+}
+
+if split_browser_installed; then
+  echo "Split Browser is already installed (handler and/or desktop entry is present)."
+  read -r -p "Remove split-browser? [y/N]: " REMOVE_ANS
+  REMOVE_ANS=${REMOVE_ANS#"${REMOVE_ANS%%[![:space:]]*}"}
+  REMOVE_ANS=${REMOVE_ANS%"${REMOVE_ANS##*[![:space:]]}"}
+  if [[ "${REMOVE_ANS,,}" != "y" && "${REMOVE_ANS,,}" != "yes" ]]; then
+    echo "Cancelled. No changes made."
+    exit 0
+  fi
+
+  echo "Removing split-browser..."
+  had_handler=false
+  had_desktop=false
+  [[ -f "$HANDLER" ]] && had_handler=true
+  [[ -f "$DESKTOP" ]] && had_desktop=true
+  rm -f "$HANDLER" "$DESKTOP"
+  log uninstall_completed handler_removed="${had_handler}" desktop_removed="${had_desktop}"
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$APP_DIR" 2>/dev/null || true
+  fi
+  echo "Set your default web browser again in the system settings if http(s) links still point at the removed handler."
+  exit 0
+fi
 
 echo "If the URL contains any marker (substring), it opens in the first browser; otherwise in the second."
 echo "Separate markers with spaces or commas (e.g. ${DEFAULT_URL_MARKERS})."
@@ -68,23 +96,6 @@ for token in "${RU_ZONE_CMD[@]}" "${OTHER_CMD[@]}"; do
   fi
 done
 
-# Remove a previous split-browser install from this script (same handler / .desktop paths)
-if [[ -f "$HANDLER" ]] || [[ -f "$DESKTOP" ]]; then
-  echo "Removing previous split-browser install..."
-  mkdir -p "$SPLIT_STATE_DIR"
-  had_handler=false
-  had_desktop=false
-  [[ -f "$HANDLER" ]] && had_handler=true
-  [[ -f "$DESKTOP" ]] && had_desktop=true
-  rm -f "$HANDLER" "$DESKTOP"
-  echo "$(date -Iseconds) removed_previous_install handler=${had_handler} desktop=${had_desktop}" >>"$INSTALL_LOG"
-  echo "  (logged to ${INSTALL_LOG})"
-  if command -v update-desktop-database >/dev/null 2>&1; then
-    update-desktop-database "$APP_DIR" 2>/dev/null || true
-  fi
-  echo ""
-fi
-
 MARKERS_SUMMARY=$(printf '%s ' "${URL_MARKERS[@]}")
 MARKERS_SUMMARY=${MARKERS_SUMMARY%% }
 
@@ -101,6 +112,9 @@ cat > "$HANDLER" << EOF
 #!/usr/bin/env bash
 # URLs containing any PRIMARY_MARKERS substring → RU_ZONE_CMD; else OTHER_CMD.
 
+log() {
+  echo "\$(date -Iseconds) \$*" >&2
+}
 PRIMARY_MARKERS=(
 ${patterns_lines})
 RU_ZONE_CMD=(
@@ -113,14 +127,6 @@ if [[ -z "\$url" ]]; then
   exit 0
 fi
 
-log_dir="\${XDG_STATE_HOME:-\$HOME/.local/state}/split-browser"
-mkdir -p "\$log_dir"
-log_file="\${log_dir}/url-handler.log"
-
-log_line() {
-  echo "\$(date -Iseconds) \$*" >>"\$log_file"
-}
-
 matches_primary_browser() {
   local u="\$1" m
   for m in "\${PRIMARY_MARKERS[@]}"; do
@@ -130,10 +136,10 @@ matches_primary_browser() {
 }
 
 if matches_primary_browser "\$url"; then
-  log_line "cmd=PRIMARY url=\$url"
+  log "cmd=PRIMARY url=\$url"
   exec "\${RU_ZONE_CMD[@]}" "\$url"
 else
-  log_line "cmd=OTHER url=\$url"
+  log "cmd=OTHER url=\$url"
   exec "\${OTHER_CMD[@]}" "\$url"
 fi
 EOF
@@ -165,15 +171,12 @@ if xdg-settings --help 2>&1 | grep -q default-web-browser; then
 fi
 
 echo "Done."
+log "install_completed markers=${MARKERS_SUMMARY} first=${RU_SUMMARY} second=${OTHER_SUMMARY}"
 echo "  URL markers:    ${MARKERS_SUMMARY}"
 echo "  First browser:  ${RU_SUMMARY}"
 echo "  Second browser: ${OTHER_SUMMARY}"
 echo "  Handler script: $HANDLER"
 echo "  Desktop file:   $DESKTOP"
-echo "  URL open log:   ${SPLIT_STATE_DIR}/url-handler.log"
-echo "  Install log:    ${INSTALL_LOG}"
-mkdir -p "$SPLIT_STATE_DIR"
-echo "$(date -Iseconds) install_completed markers=${MARKERS_SUMMARY} first=${RU_SUMMARY} second=${OTHER_SUMMARY}" >>"$INSTALL_LOG"
 echo "Check: xdg-mime query default x-scheme-handler/https"
 xdg-mime query default x-scheme-handler/https || true
 echo ""
