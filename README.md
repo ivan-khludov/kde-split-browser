@@ -1,4 +1,4 @@
-# kde-split-browser
+# kde-split-browser (Split Browser)
 
 Split your **default web browser** on Linux by **URL markers** (substrings such as TLDs). Links whose URL contains any configured marker open in one browser; everything else opens in another. Uses the standard XDG MIME handler mechanism and works well on **KDE** / Kubuntu (with a note below for KDE’s own default-app layer).
 
